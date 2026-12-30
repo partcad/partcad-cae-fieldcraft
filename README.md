@@ -217,9 +217,9 @@ fieldcraft-cli snapshot /tmp/case/case.json --out stress.png --field von_mises
 ## Tests
 
 ```shell
-pip install gmsh build123d pytest pyyaml                          # and PartCAD's sandbox helpers, below
-pytest -c /dev/null --rootdir . .                                # FieldCraft not needed
-PARTCAD_FIELDCRAFT_TEST_DOWNLOAD=1 pytest -c /dev/null --rootdir . .   # the closed forms, for real
+pip install gmsh "build123d==0.11.1" "cadquery-ocp-proxy<8" pytest pyyaml   # as PartCAD's sandboxes have them
+pytest                                                  # FieldCraft not needed
+PARTCAD_FIELDCRAFT_TEST_DOWNLOAD=1 pytest               # the closed forms, for real
 python verify_image.py path/to/fieldcraft-cli                     # FieldCraft's own oracle cantilever
 ```
 

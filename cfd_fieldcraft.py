@@ -395,8 +395,10 @@ def bounding_box(shape):
 
     box = Bnd_Box()
     BRepBndLib.AddOptimal_s(shape, box, False, False)
-    xmin, ymin, zmin, xmax, ymax, zmax = box.Get()
-    return [xmin, ymin, zmin], [xmax, ymax, zmax]
+    # Its corners, not 'Get()': OCP 8 answers that with a 'Limits' object
+    # where OCP 7 answers six numbers.
+    low, high = box.CornerMin(), box.CornerMax()
+    return [low.X(), low.Y(), low.Z()], [high.X(), high.Y(), high.Z()]
 
 
 def box_face(record, low, high):
@@ -762,7 +764,8 @@ def wall_samples(shape, spacing, limit):
                 nodes = [mesh.Node(k).Transformed(transform) for k in range(1, mesh.NbNodes() + 1)]
                 reverse = face.Orientation() == TopAbs_REVERSED
                 for k in range(1, mesh.NbTriangles() + 1):
-                    a, b, c = mesh.Triangle(k).Get()
+                    triangle = mesh.Triangle(k)
+                    a, b, c = triangle.Value(1), triangle.Value(2), triangle.Value(3)
                     if reverse:
                         b, c = c, b
                     corners.append([(p.X(), p.Y(), p.Z()) for p in (nodes[a - 1], nodes[b - 1], nodes[c - 1])])
