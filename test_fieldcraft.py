@@ -106,16 +106,30 @@ def _pipe(**extra):
     return request
 
 
+def _program(directory, name, source):
+    """An executable 'name' in 'directory' that runs the Python 'source' with this interpreter.
+
+    A '#!' script where the system reads one; on Windows, which does not, a
+    '.cmd' handing a '.py' beside it to this interpreter.
+    """
+    if os.name == "nt":
+        script = directory / (name + ".py")
+        script.write_text(source)
+        program = directory / (name + ".cmd")
+        program.write_text('@"%s" "%s" %%*\n' % (sys.executable, script))
+        return program
+    program = directory / name
+    program.write_text("#!%s\n%s" % (sys.executable, source))
+    program.chmod(program.stat().st_mode | stat.S_IEXEC)
+    return program
+
+
 @pytest.fixture
 def fake(tmp_path, monkeypatch):
     """`fieldcraft-cli` is the stand-in, for this test."""
-    cli = tmp_path / "bin" / "fieldcraft-cli"
-    cli.parent.mkdir()
-    cli.write_text(
-        "#!%s\nimport sys\nsys.path.insert(0, %r)\nimport fake_fieldcraft\nsys.exit(fake_fieldcraft.main())\n"
-        % (sys.executable, HERE)
-    )
-    cli.chmod(cli.stat().st_mode | stat.S_IEXEC)
+    (tmp_path / "bin").mkdir()
+    source = "import sys\nsys.path.insert(0, %r)\nimport fake_fieldcraft\nsys.exit(fake_fieldcraft.main())\n" % HERE
+    cli = _program(tmp_path / "bin", "fieldcraft-cli", source)
     monkeypatch.setenv(fc.BIN_ENV, str(cli))
     monkeypatch.setattr(fc, "_found", None)
     case = tmp_path / "case"
@@ -381,9 +395,9 @@ def test_the_session_speaks_mcp(fake):
 
 
 def test_a_cli_that_dies_is_reported_with_what_it_said(tmp_path, monkeypatch):
-    cli = tmp_path / "fieldcraft-cli"
-    cli.write_text("#!/bin/sh\necho 'error: no GPU and no luck' >&2\nexit 3\n")
-    cli.chmod(0o755)
+    cli = _program(
+        tmp_path, "fieldcraft-cli", "import sys\nsys.stderr.write('error: no GPU and no luck\\n')\nsys.exit(3)\n"
+    )
     with pytest.raises(support.ToolFailed, match="no GPU and no luck"):
         with fc.Session(str(tmp_path), executable=str(cli)) as session:
             session.batch([fc.UNITS])
